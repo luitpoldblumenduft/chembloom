@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>chembloom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a single long page of "element tiles" — each section opens with a periodic-table-style tile; regulatory watch is a filterable ledger. */
+:root{
+  --paper:#F2F5F2;
+  --surface:#FFFFFF;
+  --ink:#13211C;
+  --muted:#5B6B64;
+  --line:#D5DED9;
+  --bloom:#A9472A;
+  --leaf:#1F6B55;
+  --bloom-soft:#F5E2DA;
+  --leaf-soft:#E0EFE9;
+  --font-display:"Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --font-body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0F1714; --surface:#16211D; --ink:#E6EEEA; --muted:#97A9A1; --line:#2A3833;
+    --bloom:#E8896A; --leaf:#5CC4A2; --bloom-soft:#3A2119; --leaf-soft:#173229;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0F1714; --surface:#16211D; --ink:#E6EEEA; --muted:#97A9A1; --line:#2A3833;
+  --bloom:#E8896A; --leaf:#5CC4A2; --bloom-soft:#3A2119; --leaf-soft:#173229;
+  color-scheme: dark;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.6}
+a{color:var(--leaf);text-underline-offset:3px}
+a:hover{color:var(--bloom)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--bloom);outline-offset:2px;border-radius:4px}
+h1,h2,h3{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0;line-height:1.1}
+p{margin:0}
+
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+
+header.site{border-bottom:1px solid var(--line);background:var(--paper);position:sticky;top:0;z-index:5}
+header.site .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:12px;padding-bottom:12px;flex-wrap:wrap}
+.wordmark{font-family:var(--font-display);font-size:28px;color:var(--ink);text-decoration:none;letter-spacing:.01em}
+.wordmark span{color:var(--bloom);font-style:italic}
+nav.top{display:flex;gap:6px;flex-wrap:wrap}
+nav.top a{font-family:var(--font-mono);font-size:13px;text-decoration:none;color:var(--muted);padding:4px 8px;border-radius:6px}
+nav.top a:hover{color:var(--ink);background:var(--leaf-soft)}
+
+.hero{padding:56px 0 40px;display:grid;grid-template-columns:1.4fr 1fr;gap:40px;align-items:end}
+.hero h1{font-size:clamp(40px,7vw,72px)}
+.hero h1 em{color:var(--bloom)}
+.hero p.lede{margin-top:18px;max-width:58ch;color:var(--muted);font-size:18px}
+.table{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tile{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:6px 8px;text-decoration:none;color:var(--ink);min-width:0}
+.tile:hover{border-color:var(--bloom)}
+.tile .n{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+.tile .sym{font-family:var(--font-display);font-size:30px;line-height:1}
+.tile .nm{font-family:var(--font-mono);font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.reg{background:var(--leaf-soft);border-color:var(--leaf)}
+.tile.nov{background:var(--bloom-soft);border-color:var(--bloom)}
+
+section{padding:48px 0;border-top:1px solid var(--line)}
+.sec-head{display:flex;gap:16px;align-items:flex-start;margin-bottom:24px}
+.sec-head .tile{width:64px;flex:none;aspect-ratio:1}
+.sec-head .tile .sym{font-size:26px}
+.sec-head h2{font-size:clamp(30px,4.5vw,42px)}
+.sec-head p{color:var(--muted);margin-top:6px;max-width:62ch}
+
+.todo{display:inline-block;font-family:var(--font-mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--bloom);border:1px dashed var(--bloom);border-radius:4px;padding:1px 6px;vertical-align:middle}
+
+.asof{font-family:var(--font-mono);font-size:13px;color:var(--muted)}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 20px}
+.chip{font-family:var(--font-mono);font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.reg-grid{display:grid;grid-template-columns:1fr 300px;gap:28px;align-items:start}
+.ledger{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.item{display:grid;grid-template-columns:96px 1fr;gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.item[hidden]{display:none}
+.item time{font-family:var(--font-mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:2px}
+.item h3{font-family:var(--font-body);font-weight:600;font-size:16px;line-height:1.35}
+.item p{color:var(--muted);font-size:15px;margin-top:4px;max-width:68ch}
+.item .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.tag{font-family:var(--font-mono);font-size:11px;padding:1px 7px;border-radius:4px;background:var(--leaf-soft);color:var(--leaf)}
+.tag.hot{background:var(--bloom-soft);color:var(--bloom)}
+.item .src{font-size:13px}
+.empty{padding:16px 0;color:var(--muted);font-size:15px}
+aside.dates{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;position:sticky;top:84px}
+aside.dates h3{font-size:24px;margin-bottom:10px}
+aside.dates ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+aside.dates li{display:grid;grid-template-columns:88px 1fr;gap:10px;font-size:14px}
+aside.dates li b{font-family:var(--font-mono);font-weight:500;font-size:12px;color:var(--bloom);font-variant-numeric:tabular-nums;padding-top:2px}
+.note{font-size:13px;color:var(--muted);margin-top:16px}
+
+.novel{display:grid;grid-template-columns:220px 1fr;gap:32px;align-items:start}
+.photo{margin:0}
+.photo img{display:block;width:100%;height:auto;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.shelf.wide{grid-column:1/-1}
+.shelf h4{font-family:var(--font-mono);font-weight:500;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--bloom);margin:4px 0 0}
+.cover{aspect-ratio:2/3;border-radius:6px;background:
+  radial-gradient(120% 60% at 30% 35%, rgba(255,255,255,.28), transparent 60%),
+  radial-gradient(90% 50% at 80% 60%, rgba(255,255,255,.18), transparent 65%),
+  linear-gradient(170deg,#2E7D63 0%,#173B30 55%,#0C1A15 100%);
+  color:#F2F5F2;display:flex;flex-direction:column;justify-content:space-between;padding:18px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.cover .t{font-family:var(--font-display);font-size:30px;line-height:1.05}
+.cover .t i{color:#A9C4F2}
+.cover .a{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.novel h3{font-size:36px}
+.novel .orig{font-family:var(--font-mono);font-size:12px;color:var(--muted);margin-top:4px}
+.novel p.body{margin-top:12px;max-width:62ch}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:20px}
+.facts div{border-top:2px solid var(--bloom);padding-top:6px;font-size:14px}
+.facts dt{font-family:var(--font-mono);font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.facts dd{margin:2px 0 0}
+.buy{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.btn{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;text-decoration:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 14px}
+.btn:hover{border-color:var(--bloom);color:var(--bloom)}
+.btn.primary{background:var(--bloom);border-color:var(--bloom);color:#fff}
+.btn.primary:hover{color:#fff;filter:brightness(1.08)}
+.btn small{font-family:var(--font-mono);font-size:11px;opacity:.75}
+
+.shelves{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
+.shelf{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.shelf header{display:flex;gap:12px;align-items:center}
+.shelf header .tile{width:48px;aspect-ratio:1;padding:4px 6px}
+.shelf header .tile .sym{font-size:22px}
+.shelf h3{font-size:28px}
+.shelf p.why{color:var(--muted);font-size:15px}
+.shelf ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.shelf li{font-size:15px;padding-left:14px;border-left:2px solid var(--line)}
+.shelf li i{color:var(--muted)}
+
+.log-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table.log{width:100%;border-collapse:collapse;font-size:15px;min-width:560px}
+table.log th{font-family:var(--font-mono);font-weight:500;font-size:12px;text-align:left;color:var(--muted);padding:10px 14px;border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.05em}
+table.log td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+table.log tr:last-child td{border-bottom:none}
+table.log td:first-child{font-family:var(--font-mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kind{font-family:var(--font-mono);font-size:11px;padding:1px 7px;border-radius:4px;background:var(--bloom-soft);color:var(--bloom)}
+.kind.listen{background:var(--leaf-soft);color:var(--leaf)}
+
+.about{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.about p{max-width:62ch}
+.about p + p{margin-top:12px}
+.about h3{font-size:24px;margin-bottom:8px}
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;border-left:2px solid var(--line)}
+.timeline li{display:grid;grid-template-columns:96px 1fr;gap:12px;padding-left:14px;font-size:15px}
+.timeline b{font-family:var(--font-mono);font-weight:500;font-size:13px;color:var(--bloom);font-variant-numeric:tabular-nums;padding-top:1px}
+
+footer{border-top:1px solid var(--line);padding:32px 0 48px;color:var(--muted);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+@media (max-width:820px){
+  .hero{grid-template-columns:1fr;gap:28px;padding-top:36px}
+  .reg-grid{grid-template-columns:1fr}
+  aside.dates{position:static}
+  .shelves{grid-template-columns:1fr}
+  .about{grid-template-columns:1fr}
+}
+@media (max-width:520px){
+  .novel{grid-template-columns:1fr}
+  .cover{max-width:200px}
+  .item{grid-template-columns:1fr;gap:4px}
+  aside.dates li{grid-template-columns:1fr;gap:0}
+  .timeline li{grid-template-columns:1fr;gap:0}
+  nav.top{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap">
+    <a class="wordmark" href="#top">chem<span>bloom</span></a>
+    <nav class="top" aria-label="Sections">
+      <a href="#regulatory">Regulatory</a>
+      <a href="#novel">Novel</a>
+      <a href="#interests">Interests</a>
+      <a href="#log">Log</a>
+      <a href="#about">About</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <h1>Notebook of <em>Daniel Balderas Barragán</em>.</h1>
+      </div>
+      <div class="table" aria-label="Site sections">
+        <a class="tile reg" href="#regulatory"><span class="n">01</span><span class="sym">Rg</span><span class="nm">Regulatory</span></a>
+        <a class="tile nov" href="#novel"><span class="n">02</span><span class="sym">No</span><span class="nm">Novel</span></a>
+        <a class="tile" href="#books"><span class="n">03</span><span class="sym">Bk</span><span class="nm">Books</span></a>
+        <a class="tile" href="#music"><span class="n">04</span><span class="sym">Mu</span><span class="nm">Music</span></a>
+        <a class="tile" href="#art"><span class="n">05</span><span class="sym">Ar</span><span class="nm">Art</span></a>
+        <a class="tile" href="#log"><span class="n">06</span><span class="sym">Lg</span><span class="nm">Log</span></a>
+        <a class="tile" href="#about"><span class="n">07</span><span class="sym">Ab</span><span class="nm">About</span></a>
+      </div>
+    </div>
+  </div>
+
+  <!-- REGULATORY -->
+  <section id="regulatory">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="tile reg" aria-hidden="true"><span class="n">01</span><span class="sym">Rg</span><span class="nm">Regulatory</span></span>
+        <div>
+          <h2>Regulatory watch</h2>
+          <p>EU REACH and CLP (RAC and SEAC opinions, restrictions, authorisation), POPs and PFAS, ECHA and HSE, trade associations, and REACH-like regimes worldwide. Each entry is a short summary with a link to the source. Refreshed every Monday.</p>
+          <p class="asof" id="asof" style="margin-top:8px">Updated 21 December 2026</p>
+        </div>
+      </div>
+
+      <div class="filters" role="group" aria-label="Filter updates">
+        <button class="chip" data-f="all" aria-pressed="true">All</button>
+        <button class="chip" data-f="reach" aria-pressed="false">EU REACH</button>
+        <button class="chip" data-f="clp" aria-pressed="false">CLP</button>
+        <button class="chip" data-f="rac" aria-pressed="false">RAC / SEAC</button>
+        <button class="chip" data-f="restriction" aria-pressed="false">Restriction</button>
+        <button class="chip" data-f="authorisation" aria-pressed="false">Authorisation</button>
+        <button class="chip" data-f="pops" aria-pressed="false">POPs</button>
+        <button class="chip" data-f="pfas" aria-pressed="false">PFAS</button>
+        <button class="chip" data-f="uk" aria-pressed="false">UK (HSE)</button>
+        <button class="chip" data-f="global" aria-pressed="false">Global</button>
+        <button class="chip" data-f="industry" aria-pressed="false">Industry</button>
+      </div>
+
+      <div class="reg-grid">
+        <div class="ledger" id="ledger">
+
+          <article class="item" data-t="global">
+            <time datetime="2026-12-19">19 Dec 2026</time>
+            <div>
+              <h3>South Korea: 38 newly designated hazardous substances now regulated</h3>
+              <p>NICS notices designating 38 substances as acutely, chronically or ecologically hazardous, and setting their threshold quantities, took effect on 19 December. Duties phase in: identification, labelling, import notification and seller information from 1 July 2027, handling standards from 2028, permits and accident prevention plans from 2029, facility standards from 2031.</p>
+              <div class="meta"><span class="tag hot">New law</span><span class="tag">Korea</span><a class="src" href="https://www.chemicalrules.com/news/korea-hazardous-substances-threshold-quantities-december-2026/">ChemicalRules</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="global pfas">
+            <time datetime="2026-12-17">17 Dec 2026</time>
+            <div>
+              <h3>Australia: AICIS evaluation outcomes for 522 PFAS; LC-PFCAs to be banned from 2028</h3>
+              <p>AICIS published draft and final evaluations covering 522 PFAS on its inventory, of which 139 were imported between 2023 and 2025. Separately, a new IChEMS Register instrument issued on 16 December schedules ten chemical groups, including long-chain PFCAs, which are to be prohibited from 1 January 2028.</p>
+              <div class="meta"><span class="tag">PFAS</span><span class="tag">Australia</span><a class="src" href="https://chemical.chemlinked.com/news/chemical-news/australia-publishes-evaluation-outcomes-for-522-pfas">ChemLinked (AICIS)</a><a class="src" href="https://chemical.chemlinked.com/news/chemical-news/australia-consults-on-proposed-ichems-scheduling-decisions-for-10-industrial-chemicals-including-lc-pfcas">ChemLinked (IChEMS)</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="industry">
+            <time datetime="2026-12-17">17 Dec 2026</time>
+            <div>
+              <h3>Commission proposes a Circular Economy Act; Cefic asks for stronger demand incentives</h3>
+              <p>The proposal (COM(2026) 1162), presented on 15 December, introduces mutual recognition of national end-of-waste and by-product decisions and curbs exports of waste rich in critical raw materials. Cefic welcomed the push against fragmentation but wants EU-wide recycled-content incentives, end-of-waste criteria for chemical recycling outputs, simpler waste shipments and faster permitting.</p>
+              <div class="meta"><span class="tag">Cefic</span><span class="tag">Circularity</span><a class="src" href="https://www.lovguiden.dk/en/det-offentlige/eur-lex-kommissionsforslag/2026-12-15-eu-circular-economy-act-harmonised-producer-responsibility-and-crm-waste-export-curbs">Lovguiden summary</a><a class="src" href="https://www.indianchemicalnews.com/policy/cefic-urges-stronger-demand-for-circular-materials-faster-investment-under-eu-circular-economy-act-33047">Indian Chemical News</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="uk pops pfas">
+            <time datetime="2026-12-15">15 Dec 2026</time>
+            <div>
+              <h3>GB PIC: export bans for five new POPs and some mercury lamps</h3>
+              <p>HSE, as designated national authority, added chlorpyrifos, Dechlorane Plus, long-chain PFCAs, MCCPs and UV-328 to the GB PIC export ban list from 16 December. Three categories of fluorescent lamps containing mercury follow from 1 January 2027.</p>
+              <div class="meta"><span class="tag hot">New law</span><span class="tag">GB PIC</span><span class="tag">POPs</span><a class="src" href="https://chemical.chemlinked.com/news/chemical-news/uk-hse-imposes-new-export-bans-on-5-pops">ChemLinked</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="reach industry">
+            <time datetime="2026-12-15">15 Dec 2026</time>
+            <div>
+              <h3>European Parliament adopts its position on the environmental omnibus, including ending SCIP</h3>
+              <p>The plenary vote confirms the ENVI line on scrapping SCIP notifications for Candidate List substances in articles. Trilogues with the Council come next, and SCIP duties remain in force until an amending act applies.</p>
+              <div class="meta"><span class="tag hot">Policy</span><span class="tag">SCIP</span><span class="tag">Omnibus</span><a class="src" href="https://www.imds-professional.com/en/scip-database-european-parliament-moves-legislation-forward/">IMDS Professional</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="pfas restriction rac reach">
+            <time datetime="2026-12-14">14 Dec 2026</time>
+            <div>
+              <h3>ECHA sends final RAC and SEAC opinions on the universal PFAS restriction to the Commission</h3>
+              <p>RAC prefers a full ban, which it estimates would cut emissions by 96%, and supports only a derogation for worker PPE. SEAC backs a group restriction with use-specific derogations and temporary ones for eight sectors not assessed in detail. The Commission now drafts its proposal with Member States.</p>
+              <div class="meta"><span class="tag hot">Opinion</span><span class="tag">PFAS</span><span class="tag">RAC/SEAC</span><a class="src" href="https://chemical.chemlinked.com/news/chemical-news/echa-releases-finalized-rac-and-seac-opinion-on-pfas-restriction-proposal">ChemLinked</a><a class="src" href="https://chemanager-online.com/en/news/european-chemicals-agency-on-pfas-restriction-proposal">CHEManager</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="pfas restriction reach">
+            <time datetime="2026-12-11">11 Dec 2026</time>
+            <div>
+              <h3>Member States press the Commission to prioritise the universal PFAS restriction</h3>
+              <p>At the 11 December Environment Council, Denmark, France, Luxembourg, the Netherlands and Sweden (backed by Norway) asked for a comprehensive restriction built on ECHA's opinions, enforceable on imports, with a clear phase-out timeline. A French-led note at the 3 December Competitiveness Council also backed a broad restriction, but stressed derogations for critical uses and a dedicated REACH enforcement act.</p>
+              <div class="meta"><span class="tag hot">Policy</span><span class="tag">PFAS</span><span class="tag">Council</span><a class="src" href="https://data.consilium.europa.eu/doc/document/ST-17053-2026-INIT/en/pdf">Council note 17053/26</a><a class="src" href="https://data.consilium.europa.eu/doc/document/ST-16728-2026-INIT/en/pdf">Council note 16728/26</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="uk">
+            <time datetime="2026-12-10">10 Dec 2026</time>
+            <div>
+              <h3>HSE extends its six UK SVHC consultations to 19 January 2027</h3>
+              <p>The consultations on 1,4-dioxane, melamine, 2,4,6-tri-tert-butylphenol and the siloxanes L3, L4 and M3T now close two weeks later than planned, at 23:59 on 19 January 2027.</p>
+              <div class="meta"><span class="tag">UK REACH</span><span class="tag">SVHC</span><a class="src" href="https://content.govdelivery.com/accounts/UKHSE/bulletins/435ae62">HSE e-bulletin</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="industry">
+            <time datetime="2026-12-10">10 Dec 2026</time>
+            <div>
+              <h3>Cefic welcomes the Commission's DiversifyEU package</h3>
+              <p>The package proposes a new instrument to tackle high-risk supply dependencies and takes up Critical Chemicals Alliance recommendations on faster trade defence. Cefic wants industry involved in mapping dependencies by value chain, and warns that trade tools cannot replace competitive production conditions in Europe.</p>
+              <div class="meta"><span class="tag">Cefic</span><span class="tag">Trade</span><a class="src" href="https://cefic.org/news/diversifyeu-a-big-step-towards-a-more-resilient-europe/">Cefic</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="reach restriction rac">
+            <time datetime="2026-12-08">8 Dec 2026</time>
+            <div>
+              <h3>ECHA publishes combined RAC and SEAC opinions on the chromium(VI) restriction</h3>
+              <p>RAC wants a single worker exposure limit of 0.1 µg/m³ and no more than 18 months' transition. SEAC finds the second option the best balance and says the transition should exceed 36 months. The Commission must now reconcile the two views.</p>
+              <div class="meta"><span class="tag">Opinion</span><span class="tag">Cr(VI)</span><a class="src" href="https://chemradar.com/en/news/detail/g780oqmo1r7k">ChemRadar</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="global">
+            <time datetime="2026-12-07">7 Dec 2026</time>
+            <div>
+              <h3>KKDIK: December window to extend the 2026 full registration deadline to 2028</h3>
+              <p>Throughout December, lead or individual registrants of substances due by 31 December 2026 (≥1,000 t/y, aquatic toxicity at ≥100 t/y, or CMR 1A/1B at ≥1 t/y) can ask the Ministry via KKS for an extension to end-2028. Applications need an evidence-based justification, and without approval the 2026 deadline stands.</p>
+              <div class="meta"><span class="tag hot">Deadline</span><span class="tag">KKDIK</span><a class="src" href="http://www.cirs-group.com/en/chemicals/kks-extension-window-open-in-december-2026-how-to-extend-your-kkdik-deadline-to-2028">CIRS</a><a class="src" href="https://chemical.chemlinked.com/news/chemical-news/turkey-kkdik-eligible-substances-can-apply-for-regustration-extension-to-the-end-of-2028">ChemLinked</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="global">
+            <time datetime="2026-12-07">7 Dec 2026</time>
+            <div>
+              <h3>South Korea reopens consultation on designating 64 hazardous substances</h3>
+              <p>NICS Notice No. 2026-120 revises the lists of acutely, chronically and environmentally hazardous substances, adding 64 entries (one fewer than the earlier draft) and updating transitional measures for some listed ones. Comments are due by 17 December.</p>
+              <div class="meta"><span class="tag hot">Draft</span><span class="tag">Korea</span><a class="src" href="https://chemical.chemlinked.com/news/chemical-news/south-korea-to-designate-65-chemicals-as-hazardous-substances">ChemLinked</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="reach">
+            <time datetime="2026-12-03">3 Dec 2026</time>
+            <div>
+              <h3>ECHA to extend compliance checks to individual (opt-out) registrations from January 2027</h3>
+              <p>ECHA will screen individual submissions with the same intensity as joint ones, starting with registrants who have not met data-sharing duties after a lead dossier update and with fully individual registrations. It counts about 4,450 such submissions from some 1,150 companies.</p>
+              <div class="meta"><span class="tag">ECHA</span><span class="tag">Evaluation</span><a class="src" href="http://www.cirs-group.com/en/chemicals/echa-to-expand-compliance-checks-of-data-in-individual-registrations-from-january-2027">CIRS</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="reach industry">
+            <time datetime="2026-12-01">1 Dec 2026</time>
+            <div>
+              <h3>Parliament's ENVI committee backs scrapping mandatory SCIP notifications</h3>
+              <p>Voting on the environmental omnibus, MEPs supported the Commission's plan to end SCIP database reporting on Candidate List substances in articles, alongside lighter Industrial Emissions Directive duties. NGOs object that no replacement exists yet. A plenary vote is provisionally set for 14 December, followed by trilogues.</p>
+              <div class="meta"><span class="tag hot">Policy</span><span class="tag">SCIP</span><span class="tag">Omnibus</span><a class="src" href="https://eeb.org/es/eu-lawmakers-weaken-key-protections-against-pollution">EEB</a><a class="src" href="https://www.yahoo.com/news/world/articles/eu-panel-votes-drop-scip-221710384.html">WWD via Yahoo</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="uk authorisation">
+            <time datetime="2026-11-27">27 Nov 2026</time>
+            <div>
+              <h3>Defra minded to add three reprotoxic substances to the UK Authorisation List</h3>
+              <p>Defra and the Scottish and Welsh ministers intend to accept HSE's recommendation to list tetraethyllead, DOTE and the DOTE/MOTE reaction mass in UK REACH Annex 14. A statutory instrument is expected in 2027. Disodium octaborate is not being prioritised for now.</p>
+              <div class="meta"><span class="tag">UK REACH</span><span class="tag">Annex 14</span><a class="src" href="https://www.lexisnexis.co.uk/legal/news/defra-publishes-notice-on-uk-reach-authorisation-list-recommendations">LexisNexis</a><a class="src" href="https://chemical.chemlinked.com/news/chemical-news/uk-reach-three-substances-to-be-added-on-authorisation-list-in-2027">ChemLinked</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="global pops">
+            <time datetime="2026-11-27">27 Nov 2026</time>
+            <div>
+              <h3>Albania consults on aligning its POPs rules with the EU POPs Regulation</h3>
+              <p>A draft Council of Ministers decision would restrict or ban POPs and add rules for POP-containing waste, replacing Decision No. 360/2015. Comments are open until 25 December.</p>
+              <div class="meta"><span class="tag hot">Draft</span><span class="tag">Albania</span><a class="src" href="https://chemical.chemlinked.com/news/chemical-news/albania-consults-on-draft-decision-to-align-pops-regulations-with-eu">ChemLinked</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="uk">
+            <time datetime="2026-11-24">24 Nov 2026</time>
+            <div>
+              <h3>HSE proposes six more SVHCs for the UK Candidate List</h3>
+              <p>Consultations cover melamine, 1,4-dioxane, 2,4,6-tri-tert-butylphenol and the siloxanes L3, L4 and M3T, on grounds ranging from carcinogenicity to vPvB properties. All six close on 5 January 2027. This follows nine substances added on 19 October.</p>
+              <div class="meta"><span class="tag">UK REACH</span><span class="tag">SVHC</span><a class="src" href="https://chemradar.com/en/news/detail/g64o2tdmc268">ChemRadar</a><a class="src" href="http://www.cirs-group.com/en/chemicals/uk-hse-proposes-to-add-six-substances-of-very-high-concern-svhcs-to-the-uk-reach-candidate-list">CIRS</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="uk pops pfas">
+            <time datetime="2026-11-16">16 Nov 2026</time>
+            <div>
+              <h3>GB POPs (Amendment) Regulations 2026 clear Commons committee</h3>
+              <p>The draft instrument lists five new POPs in Part A of the GB POPs Regulation, with trace-contaminant limits and time-limited exemptions, and tightens limits for some existing PFAS listings. It is due to apply from 16 December 2026.</p>
+              <div class="meta"><span class="tag hot">New law</span><span class="tag">GB POPs</span><a class="src" href="https://chemical.chemlinked.com/news/chemical-news/uk-to-ban-five-pops-and-tighten-pfas-thresholds">ChemLinked</a><a class="src" href="https://www.gov.uk/government/consultations/amendments-to-the-persistent-organic-pollutants-pops-regulation-2026/outcome/summary-of-responses-and-government-response">GOV.UK</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="pops pfas">
+            <time datetime="2026-11-18">18 Nov 2026</time>
+            <div>
+              <h3>EU POPs listings for long-chain PFCAs and MCCPs published in the Official Journal</h3>
+              <p>Delegated Regulations (EU) 2026/1972 (C9–C21 PFCAs) and 2026/2035 (MCCPs) amend Annex I of the POPs Regulation. They enter into force on 2 and 8 December respectively, and both apply from 16 December 2026.</p>
+              <div class="meta"><span class="tag hot">New law</span><span class="tag">POPs</span><a class="src" href="https://en.reach24h.com/news/industry-news/chemical/eu-pops-long-chain-pfcas-mccps-restrictions">REACH24H</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="industry global">
+            <time datetime="2026-11-23">23 Nov 2026</time>
+            <div>
+              <h3>ICCA raises its support for the Global Framework on Chemicals at IC1 in Geneva</h3>
+              <p>At the framework's first International Conference, the global industry council (whose announcement Cefic shared) put another €500,000 into the GFC Fund, for €2 million in total. It also restated 2030 goals on capacity building in 30 countries, product safety data access and sustainable portfolios.</p>
+              <div class="meta"><span class="tag">ICCA</span><span class="tag">GFC</span><a class="src" href="https://cefic.org/news/global-chemical-industry-strengthens-support-for-the-global-framework-on-chemicals-at-first-international-conference/">Cefic</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="uk">
+            <time datetime="2026-11-20">20 Nov 2026</time>
+            <div>
+              <h3>Great Britain to apply the EU Biocidal Products Regulation from 1 March 2028</h3>
+              <p>Defra and HSE published guidance on how GB will adopt the EU BPR under the UK–EU SPS Agreement, ending its standalone biocides regime. Transitional sell-by and use-by dates run into 2029 depending on each substance's EU status, and the date still depends on UK and EU procedures.</p>
+              <div class="meta"><span class="tag hot">Policy</span><span class="tag">GB BPR</span><a class="src" href="https://www.gov.uk/guidance/biocide-changes-preparing-your-business">GOV.UK</a><a class="src" href="https://www.chemradar.com/en/news/detail/g5iodcdr59ts">ChemRadar</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="pfas reach restriction">
+            <time datetime="2026-11-18">18 Nov 2026</time>
+            <div>
+              <h3>European Court of Auditors: EU action on PFAS too slow and patchily enforced</h3>
+              <p>The auditors found that assessing one PFAS takes around six years and adopting a restriction almost five. A third of Member States ran no targeted PFAS checks in 2020–2025. They urge a decision on the universal restriction by 2027 and updated food and drinking-water limits.</p>
+              <div class="meta"><span class="tag">PFAS</span><span class="tag">ECA</span><a class="src" href="https://www.euronews.com/2026/11/18/eu-has-failed-to-curb-harmful-forever-chemicals-auditors-warn">Euronews</a><a class="src" href="https://www.lovguiden.dk/en/det-offentlige/den-europaeiske-revisionsret/2026-11-18-court-of-auditors-eu-rules-on-pfas-lag-behind-forever-chemicals">Lovguiden summary</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="industry uk">
+            <time datetime="2026-11-20">20 Nov 2026</time>
+            <div>
+              <h3>Cefic and CIA call for closer EU–UK cooperation on chemicals</h3>
+              <p>Timed for the EU–UK Summit, the two associations asked both sides to limit regulatory divergence and trade friction and to implement the chemicals annex of the Trade and Cooperation Agreement. They also want the EU and UK emissions trading systems linked.</p>
+              <div class="meta"><span class="tag">Cefic</span><span class="tag">EU–UK</span><a class="src" href="https://cefic.org/news/chemical-industry-calls-for-closer-eu-uk-cooperation-to-strengthen-competitiveness/">Cefic</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="reach pfas restriction rac">
+            <time datetime="2026-11-19">19 Nov 2026</time>
+            <div>
+              <h3>SEAC adopts final opinions on the universal PFAS restriction and on chromium(VI)</h3>
+              <p>SEAC backs an EU-wide PFAS restriction with use-specific and time-limited derogations. For chromium(VI) compounds it prefers option two with a transition period of at least 36 months. The opinions now go to the Commission, which will draft the restrictions for a REACH Committee vote.</p>
+              <div class="meta"><span class="tag hot">Opinion</span><span class="tag">PFAS</span><span class="tag">RAC/SEAC</span><a class="src" href="https://www.european-coatings.com/news/legislation/echa-backs-eu-wide-restrictions-on-pfas-and-chromium-vi/">European Coatings</a><a class="src" href="https://www.env-health.org/chemicals-agencys-socio-economic-committee-finalises-pfas-assessment-now-the-eu-needs-a-robust-pfas-restriction/">HEAL</a></div>
+            </div>
+          </article>
+
+          <article class="item" data-t="reach">
+            <time datetime="2026-11-18">18 Nov 2026</time>
+            <div>
+              <h3>ECHA prepares mandatory study notifications from 2 November 2027</h3>
+              <p>Under Regulation (EU) 2025/2455, companies commissioning certain studies, and the labs conducting them, will each have to notify ECHA's Study Notification Database. The duty covers studies commissioned from 2 November 2027. ECHA is consulting on the scope and practical arrangements.</p>
+              <div class="meta"><span class="tag">ECHA</span><span class="tag">Data</span><a class="src" href="https://www.indianchemicalnews.com/regulatory/echa-introduces-mandatory-chemical-study-notifications-from-nov-2027-32698">Indian Chemical News</a></div>
+            </div>
+          </article>
+
+          <p class="empty" id="empty" hidden>Nothing in this category yet. Try another filter.</p>
+        </div>
+
+        <aside class="dates" aria-label="Key dates ahead">
+          <h3>Dates ahead</h3>
+          <ol id="dates">
+            <li><b>31 Dec 2026</b><span>KKDIK full registration deadline for top-tier substances; KKS extension window closes</span></li>
+            <li><b>1 Jan 2027</b><span>GB PIC export ban on certain mercury-containing fluorescent lamps applies</span></li>
+            <li><b>19 Jan 2027</b><span>HSE consultations on six proposed UK SVHCs close (extended)</span></li>
+            <li><b>26 Jan 2027</b><span>UA REACH pre-registration ends (draft would extend to July 2028)</span></li>
+            <li><b>1 Feb 2027</b><span>23rd ATP to CLP applies</span></li>
+            <li><b>3 Mar 2027</b><span>First lead fishing tackle restrictions apply (lead-core line, dropped sinkers)</span></li>
+            <li><b>1 Jul 2027</b><span>Korea: first duties for 38 newly designated hazardous substances (labelling, import notification)</span></li>
+            <li><b>2 Nov 2027</b><span>ECHA study notification obligation starts</span></li>
+          </ol>
+          <p class="note">Paywalled sources such as Chemical Watch are not covered.</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- NOVEL -->
+  <section id="novel">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="tile nov" aria-hidden="true"><span class="n">02</span><span class="sym">No</span><span class="nm">Novel</span></span>
+        <div><h2>My novel</h2><p>My second novel, published in Spanish in 2026. The English translation is coming out one chapter a week on Substack.</p></div>
+      </div>
+      <div class="novel">
+        <figure class="photo">
+          <img src="noria.jpg" width="1000" height="1333" alt="Weathered ochre buildings with red-tiled roofs behind a lawn, under a clear blue summer sky" loading="lazy">
+        </figure>
+        <div>
+          <h3>El fin de La Noria</h3>
+          <p class="orig">The End of La Noria · novel · Spanish</p>
+          <p class="body">Gabriel, a young pianist from Tepic, has spent years haunted by a melody he can't place. He connects it with the mist of La Noria, a forest in Nayarit he has known since childhood: damp, green and almost unreal. That mist becomes his compass. His search takes him to Guadalajara, then to Prague, and finally to a secret collection of scores and books that once belonged to Wagner, Cosima, Borges and a select few. Only a key opens it, and the price is high.</p>
+          <p class="body">In Prague he meets Nadia and falls in love. But the hunt for the collection begins to outweigh everything else. When he finally reaches the threshold, he is given a choice: spend one hour with a single book, or enter forever. If he enters forever, his existence in the world above will slowly fade from everyone's memory.</p>
+          <p class="body">The novel asks what we are willing to sacrifice for art, how memory fails, and where the line between the real and the invented blurs. It is a story of obsession, love and the cost of following an idea to the end. It's for readers who know that some searches have no way back.</p>
+          <dl class="facts">
+            <div><dt>Published</dt><dd>2026</dd></div>
+            <div><dt>Language</dt><dd>Spanish</dd></div>
+            <div><dt>In English</dt><dd>New chapter weekly on Substack</dd></div>
+            <div><dt>Formats</dt><dd>Amazon</dd></div>
+          </dl>
+          <div class="buy">
+            <a class="btn primary" href="https://www.amazon.es/fin-Noria-Daniel-Balderas-Barrag%C3%A1n/dp/B0HJNJ3ZZN">Amazon <small>España</small></a>
+            <a class="btn" href="https://www.amazon.com.mx/fin-Noria-Daniel-Balderas-Barrag%C3%A1n/dp/B0HJNJ3ZZN">Amazon <small>México</small></a>
+            <a class="btn" href="https://www.amazon.com/-/es/Noria-Spanish-Daniel-Balderas-Barrag%C3%A1n/dp/B0HJNJ3ZZN">Amazon <small>USA</small></a>
+            <a class="btn" href="https://substack.com/@danielbalderas">Read in English <small>Substack</small></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INTERESTS -->
+  <section id="interests">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="tile" aria-hidden="true"><span class="n">03–05</span><span class="sym">∑</span><span class="nm">Interests</span></span>
+        <div><h2>Interests</h2><p>Books, music and art.</p></div>
+      </div>
+      <div class="shelves">
+        <article class="shelf wide" id="books">
+          <header><span class="tile" aria-hidden="true"><span class="n">03</span><span class="sym">Bk</span><span class="nm">Books</span></span><h3>Books</h3></header>
+          <p class="why">Literature, history and philosophy: what's on my desk now and what stays with me.</p>
+          <h4>Currently reading</h4>
+          <ul>
+            <li>John Barton, <i>A History of the Bible</i></li>
+            <li>Robert Chazan, <i>The Jews of Medieval Western Christendom</i></li>
+            <li>Stephen Wolfram, <i>What Is ChatGPT Doing … and Why Does It Work?</i></li>
+            <li>Virginia Woolf, <i>Mrs Dalloway</i></li>
+          </ul>
+          <h4>Read in 2026</h4>
+          <ul>
+            <li>Michael Wood, <i>The Story of China</i></li>
+            <li>Peter H. Wilson, <i>The Holy Roman Empire</i></li>
+            <li>Christopher Goscha, <i>The Penguin History of Modern Vietnam</i></li>
+            <li>Herodotus, <i>The Histories</i></li>
+            <li>Immanuel Kant, <i>Critique of Pure Reason</i></li>
+            <li>Friedrich Nietzsche, <i>On the Genealogy of Morals</i></li>
+            <li>Rashid Khalidi, <i>The Hundred Years' War on Palestine</i></li>
+            <li>Desmond Seward, <i>The Hundred Years War</i></li>
+            <li>Shlomo Sand, <i>The Invention of the Land of Israel</i></li>
+            <li>Vincent Bevins, <i>The Jakarta Method</i></li>
+            <li>Leo Tolstoy, <i>Anna Karenina</i></li>
+            <li>William Dalrymple, <i>In Xanadu</i></li>
+            <li><i>The Bible</i>, Genesis to Numbers</li>
+          </ul>
+        </article>
+        <article class="shelf" id="music">
+          <header><span class="tile" aria-hidden="true"><span class="n">04</span><span class="sym">Mu</span><span class="nm">Music</span></span><h3>Music</h3></header>
+          <p class="why">What I'm listening to, and my own music released as Barragán.</p>
+          <div class="buy" style="margin-top:0">
+            <a class="btn" href="https://www.last.fm/user/luitpoldbloom">Recently played <small>Last.fm</small></a>
+            <a class="btn" href="https://tidal.com/artist/59218043/u">On Tidal <small>profile</small></a>
+          </div>
+        </article>
+        <article class="shelf" id="art">
+          <header><span class="tile" aria-hidden="true"><span class="n">05</span><span class="sym">Ar</span><span class="nm">Art</span></span><h3>Art</h3></header>
+          <p class="why">Works, artists and exhibitions worth the trip. <span class="todo">Examples</span></p>
+          <ul>
+            <li>Vermeer and the chemistry of ultramarine</li>
+            <li>A museum visit with a note on what struck you</li>
+            <li>An artist you've discovered lately</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section id="log">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="tile" aria-hidden="true"><span class="n">06</span><span class="sym">Lg</span><span class="nm">Log</span></span>
+        <div><h2>Reading &amp; listening log</h2><p>A running record, newest first.</p></div>
+      </div>
+      <div class="log-wrap">
+        <table class="log">
+          <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Title</th><th scope="col">Note</th></tr></thead>
+          <tbody>
+            <tr><td>Dec 2026</td><td><span class="kind">Reading</span></td><td><i>Mrs Dalloway</i>, Virginia Woolf</td><td>Just started</td></tr>
+            <tr><td>Dec 2026</td><td><span class="kind">Reading</span></td><td><i>A History of the Bible</i>, John Barton</td><td>In progress</td></tr>
+            <tr><td>Dec 2026</td><td><span class="kind">Reading</span></td><td><i>The Jews of Medieval Western Christendom</i>, Robert Chazan</td><td>In progress</td></tr>
+            <tr><td>Dec 2026</td><td><span class="kind">Reading</span></td><td><i>What Is ChatGPT Doing … and Why Does It Work?</i>, Stephen Wolfram</td><td>In progress</td></tr>
+            <tr><td>2026</td><td><span class="kind">Finished</span></td><td><i>The Story of China</i>, Michael Wood</td><td>Read</td></tr>
+            <tr><td>2026</td><td><span class="kind">Finished</span></td><td><i>The Holy Roman Empire</i>, Peter H. Wilson</td><td>Read</td></tr>
+            <tr><td>2026</td><td><span class="kind">Finished</span></td><td><i>The Penguin History of Modern Vietnam</i>, Christopher Goscha</td><td>Read</td></tr>
+            <tr><td>2026</td><td><span class="kind">Finished</span></td><td><i>The Histories</i>, Herodotus</td><td>Read</td></tr>
+            <tr><td>2026</td><td><span class="kind">Finished</span></td><td><i>Critique of Pure Reason</i>, Immanuel Kant</td><td>Read</td></tr>
+            <tr><td>2026</td><td><span class="kind">Finished</span></td><td><i>On the Genealogy of Morals</i>, Friedrich Nietzsche</td><td>Read</td></tr>
+            <tr><td>2026</td><td><span class="kind">Finished</span></td><td><i>The Hundred Years' War on Palestine</i>, Rashid Khalidi</td><td>Read</td></tr>
+            <tr><td>2026</td><td><span class="kind">Finished</span></td><td><i>The Hundred Years War</i>, Desmond Seward</td><td>Read</td></tr>
+            <tr><td>2026</td><td><span class="kind">Finished</span></td><td><i>The Invention of the Land of Israel</i>, Shlomo Sand</td><td>Read</td></tr>
+            <tr><td>2026</td><td><span class="kind">Finished</span></td><td><i>The Jakarta Method</i>, Vincent Bevins</td><td>Read</td></tr>
+            <tr><td>2026</td><td><span class="kind">Finished</span></td><td><i>Anna Karenina</i>, Leo Tolstoy</td><td>Read</td></tr>
+            <tr><td>2026</td><td><span class="kind">Finished</span></td><td><i>In Xanadu</i>, William Dalrymple</td><td>Read</td></tr>
+            <tr><td>2026</td><td><span class="kind">Finished</span></td><td><i>The Bible</i>, Genesis to Numbers</td><td>Read</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section id="about">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="tile" aria-hidden="true"><span class="n">07</span><span class="sym">Ab</span><span class="nm">About</span></span>
+        <div><h2>About</h2></div>
+      </div>
+      <div class="about">
+        <div>
+          <p>Daniel Balderas Barragán was born in Guadalajara, Mexico, in 1990. He is an engineer and artist. His first novel, <i>La risa</i>, came out in 2021, and he has composed and released music under the name Barragán.</p>
+          <p><i>El fin de La Noria</i>, his second novel, returns to themes from his earlier work: how the early death of someone loved shapes the choices of those left behind, a life shaped by art and the city, and the urgency of creating before dying.</p>
+          <p>By day he works in chemicals regulation. He has spent more than a decade with REACH and the REACH-like laws that followed it, from Türkiye's KKDIK to Ukraine REACH.</p>
+        </div>
+        <div>
+          <h3>Places</h3>
+          <ol class="timeline">
+            <li><b>1990</b><span>Born in Guadalajara, Mexico</span></li>
+            <li><b>2013–2016</b><span>Zurich, for postgraduate studies</span></li>
+            <li><b>2016–2023</b><span>The Netherlands</span></li>
+            <li><b>2023–</b><span>Barcelona</span></li>
+          </ol>
+          <h3 style="margin-top:20px">Books</h3>
+          <ol class="timeline">
+            <li><b>2021</b><span><i>La risa</i></span></li>
+            <li><b>2026</b><span><i>El fin de La Noria</i></span></li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>chembloom · Daniel Balderas Barragán</span>
+    <span>The regulatory summaries are personal notes, not legal advice. Always check the original source.</span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var chips = document.querySelectorAll('.chip');
+  var items = document.querySelectorAll('#ledger .item');
+  var empty = document.getElementById('empty');
+  chips.forEach(function(chip){
+    chip.addEventListener('click', function(){
+      var f = chip.getAttribute('data-f');
+      var shown = 0;
+      chips.forEach(function(c){ c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+      items.forEach(function(it){
+        var tags = it.getAttribute('data-t').split(' ');
+        var on = (f === 'all' || tags.indexOf(f) !== -1);
+        it.hidden = !on;
+        if (on) shown++;
+      });
+      empty.hidden = shown !== 0;
+    });
+  });
+})();
+</script>
+</body>
+</html>
